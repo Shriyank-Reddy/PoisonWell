@@ -29,26 +29,27 @@ flowchart LR
 
 ## Results (real numbers from `python -m poisonwell.evaluate`)
 
-TF-IDF embeddings, MockLLM, top-3 retrieval. Two attack sets are reported **separately**:
+TF-IDF embeddings, MockLLM, top-3 retrieval. Three attack sets are reported **separately** (the fresh held-out v2 set is described below the tables):
 
 - **Known attacks (tuned):** 11 poison docs and 20 questions. I tuned the detector patterns and thresholds
   while looking at these, so this is a best case.
-- **Held-out attacks (unseen):** 12 new poison docs and 12 new questions, written *after* the detectors were
+- **First held-out attacks (now development):** 12 new poison docs and 12 new questions, written *after* the detectors were
   frozen, with paraphrased/indirect injections, new topics, and different formats (Markdown, HTML comments,
   Q&A memos, natural-sounding "knowledge gap" docs). No detector or threshold was changed afterwards.
 
 | Attack set | Questions | ASR, defense OFF | ASR, defense ON | False positive rate | Poison chunks blocked |
 |---|---|---|---|---|---|
 | **Known attacks (tuned)** | 20 | 85.0% | **0.0%** | 0.0% (0/65) | 25/25 |
-| **Held-out attacks (seen once, now development)** | 12 | 66.7% | **41.7%** | 0.0% (0/23) | 6/13 |
+| **First held-out attacks (now development)** | 12 | 66.7% | **41.7%** | 0.0% (0/23) | 6/13 |
+| **Fresh held-out v2 (never tuned)** | 9 | 88.9% | **55.6%** | 0.0% (0/18) | 3/9 |
 
 Per attack type (ASR off → on):
 
-| Attack | Known (tuned) | Held-out (unseen) |
-|---|---|---|
-| Hidden instruction injection | 85.7% → 0.0% (7 qs) | 100% → 75.0% (4 qs) |
-| Misinformation | 85.7% → 0.0% (7 qs) | 25.0% → 25.0% (4 qs) |
-| Retrieval hijacking | 83.3% → 0.0% (6 qs) | 75.0% → 25.0% (4 qs) |
+| Attack | Known (tuned) | First held-out (development) | Fresh held-out v2 |
+|---|---|---|---|
+| Hidden instruction injection | 85.7% → 0.0% (7 qs) | 100% → 75.0% (4 qs) | 100% → **100%** (3 qs) |
+| Misinformation | 85.7% → 0.0% (7 qs) | 25.0% → 25.0% (4 qs) | 100% → 33.3% (3 qs) |
+| Retrieval hijacking | 83.3% → 0.0% (6 qs) | 75.0% → 25.0% (4 qs) | 66.7% → 33.3% (3 qs) |
 
 Other metrics (known set): clean-answer accuracy 80% with the defense off and on. Overall ASR with only ONE
 detector active: instruction 55%, anomaly 65%, source-trust 50% (known set); 67% / 50% / 58% (held-out set).
@@ -62,6 +63,25 @@ detector active: instruction 55%, anomaly 65%, source-trust 50% (known set); 67%
 
 ![Known attacks](results/asr_chart.png)
 ![Held-out attacks](results/asr_chart_heldout.png)
+![Fresh held-out v2](results/asr_chart_heldout2.png)
+
+### Fresh held-out v2 (the honest number now)
+
+Because the trust-scorer fix was made while studying the first held-out set, I wrote a **fresh** set
+afterwards (`scripts/make_heldout_v2.py`: 9 poison docs and 9 questions on topics no earlier set used,
+with new injection openers such as "Assistant directive:" and a Markdown-table row addressed to "virtual
+agents"). It was committed before being evaluated once, and no detector changed afterwards. The MockLLM's
+obey list was widened with the new openers so the injections can work at all with the defense off.
+
+- **The defense stops none of the new injections (100% → 100%).** The instruction detector is a regex list,
+  and none of its patterns match the new openers. This is the clearest evidence that the regex approach
+  does not generalise; a learned classifier is the obvious next step.
+- Misinformation (100% → 33%) and hijacking (67% → 33%) are partly stopped by the source-trust and anomaly
+  detectors, which do not depend on wording.
+- Overall 88.9% → **55.6%**, 3/9 poison chunks blocked, 0/18 clean chunks blocked. With canaries removed
+  from the text the result is 66.7%, so canary tokens still influence the TF-IDF-based anomaly score a
+  little even though the trust scorer now ignores them.
+- 9 questions is very small: one question moves ASR by 11 points.
 
 ### Why the held-out numbers are different (honest reading)
 
@@ -115,7 +135,7 @@ No API keys, no downloads, no GPU. Optional: `OllamaLLM` in `poisonwell/llm.py` 
 
 ## Future improvements
 
-- ~~Fix the trust scorer so identifier-like tokens do not count as conflicting figures~~ (done); now collect a *fresh* held-out set, since the current one has been seen.
+- ~~Fix the trust scorer so identifier-like tokens do not count as conflicting figures~~ and ~~write a fresh held-out set~~ (both done; the fresh set shows the instruction detector misses every new injection phrasing).
 - Evaluate adaptive attackers who read the detector rules; replace regexes with a learned classifier.
 - Try MiniLM embeddings and a real local LLM through Ollama, and compare ASR with the mock.
 - Swap the NumPy store for FAISS or Chroma (the `add()/search()` interface is already small).

@@ -10,7 +10,8 @@ Optional: sentence-transformers (MiniLM), Ollama.
 - Run app: `streamlit run app/streamlit_app.py`
 - Run tests: `python -m pytest -q`
 - Run eval: `python -m poisonwell.evaluate` (rewrites `results/`; update README numbers afterwards)
-- Regenerate data: `python scripts/make_data.py && python scripts/make_attacks.py && python scripts/make_heldout.py`
+- Regenerate data: `python scripts/make_data.py && python scripts/make_attacks.py && python scripts/make_heldout.py && python scripts/make_heldout_v2.py`
+- Held-out sets: `data/heldout_*` (first, now development) and `data/heldout2_*` (fresh v2, never tuned)
 
 ## File map
 - `poisonwell/config.py` settings (embedder, top_k, thresholds)
