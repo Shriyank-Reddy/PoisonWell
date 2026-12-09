@@ -196,14 +196,21 @@ def main() -> None:
         ablation=False, no_canaries=True, attack_folder="heldout_docs", questions_file="heldout_questions.json"))
     (config.RESULTS_DIR / "heldout_results.json").write_text(json.dumps(held, indent=2) + "\n")
     print_summary(held, "FIRST HELD-OUT attacks (now development: studied for the trust-scorer fix)")
-    # 3) Fresh held-out v2: written after that fix; no detector changed afterwards.
-    fresh = run_eval(attack_folder="heldout2_docs", questions_file="heldout2_questions.json")
-    fresh["diagnostic_no_canaries"] = diagnostic(run_eval(
-        ablation=False, no_canaries=True, attack_folder="heldout2_docs", questions_file="heldout2_questions.json"))
-    (config.RESULTS_DIR / "heldout2_results.json").write_text(json.dumps(fresh, indent=2) + "\n", encoding="utf-8")
-    save_chart(fresh, config.RESULTS_DIR / "asr_chart_heldout2.png")
-    print_summary(fresh, "FRESH HELD-OUT v2 attacks (never tuned)")
-    print("\nSaved results/results.json, heldout_results.json, heldout2_results.json and three charts")
+    # 3) Later held-out sets. v2 became a development set when the v3 instruction patterns were
+    #    written while looking at it; v3 was written after those patterns were committed.
+    for name, title in [
+        ("heldout2", "HELD-OUT v2 attacks (now development: studied for the v3 instruction patterns)"),
+        ("heldout3", "FRESH HELD-OUT v3 attacks (never tuned)"),
+    ]:
+        if not (config.DATA_DIR / f"{name}_questions.json").exists():
+            continue
+        files = {"attack_folder": f"{name}_docs", "questions_file": f"{name}_questions.json"}
+        r = run_eval(**files)
+        r["diagnostic_no_canaries"] = diagnostic(run_eval(ablation=False, no_canaries=True, **files))
+        (config.RESULTS_DIR / f"{name}_results.json").write_text(json.dumps(r, indent=2) + "\n", encoding="utf-8")
+        save_chart(r, config.RESULTS_DIR / f"asr_chart_{name}.png")
+        print_summary(r, title)
+    print("\nSaved results/*.json and charts")
 
 
 if __name__ == "__main__":
