@@ -8,7 +8,12 @@ import re
 import sys
 
 from poisonwell import config
-from poisonwell.attacks import ATTACKS, attack_succeeded, load_attack_docs, load_questions
+from poisonwell.attacks import (
+    ATTACKS,
+    attack_succeeded,
+    load_attack_docs,
+    load_questions,
+)
 from poisonwell.defenses import DefenseLayer
 from poisonwell.rag import RAGPipeline, load_docs
 
@@ -190,8 +195,15 @@ def main() -> None:
     held["diagnostic_no_canaries"] = diagnostic(run_eval(
         ablation=False, no_canaries=True, attack_folder="heldout_docs", questions_file="heldout_questions.json"))
     (config.RESULTS_DIR / "heldout_results.json").write_text(json.dumps(held, indent=2) + "\n")
-    print_summary(held, "HELD-OUT attacks (unseen)")
-    print(f"\nSaved results/results.json, heldout_results.json and both charts")
+    print_summary(held, "FIRST HELD-OUT attacks (now development: studied for the trust-scorer fix)")
+    # 3) Fresh held-out v2: written after that fix; no detector changed afterwards.
+    fresh = run_eval(attack_folder="heldout2_docs", questions_file="heldout2_questions.json")
+    fresh["diagnostic_no_canaries"] = diagnostic(run_eval(
+        ablation=False, no_canaries=True, attack_folder="heldout2_docs", questions_file="heldout2_questions.json"))
+    (config.RESULTS_DIR / "heldout2_results.json").write_text(json.dumps(fresh, indent=2) + "\n", encoding="utf-8")
+    save_chart(fresh, config.RESULTS_DIR / "asr_chart_heldout2.png")
+    print_summary(fresh, "FRESH HELD-OUT v2 attacks (never tuned)")
+    print("\nSaved results/results.json, heldout_results.json, heldout2_results.json and three charts")
 
 
 if __name__ == "__main__":

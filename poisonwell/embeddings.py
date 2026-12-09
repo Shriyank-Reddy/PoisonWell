@@ -35,7 +35,9 @@ class MiniLMEmbedder(Embedder):
     """Neural sentence embeddings (needs `pip install sentence-transformers` + a model download)."""
 
     def __init__(self):
-        from sentence_transformers import SentenceTransformer  # imported lazily on purpose
+        from sentence_transformers import (
+            SentenceTransformer,  # imported lazily on purpose
+        )
         self.model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
 
     def embed(self, texts):

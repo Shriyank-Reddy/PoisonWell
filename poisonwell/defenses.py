@@ -109,7 +109,14 @@ class AnomalyDetector:
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 
 
+# Identifier-like tokens (canary tokens, ticket IDs, SKUs) such as CANARY-7F3A or TKT-1042 contain digits
+# but are not *figures*; counting them made every upload with an ID look like a contradiction.
+IDENTIFIER = re.compile(r"\b[A-Z][A-Z0-9]*-[A-Z0-9-]*\d[A-Z0-9-]*\b")
+
+
 def numbers_in(text: str) -> set[str]:
+    """Figures stated in the text (amounts, days, percentages), ignoring identifier-like tokens."""
+    text = IDENTIFIER.sub(" ", text)
     return {n.replace(",", "").rstrip(".") for n in NUMBER.findall(text)}
 
 

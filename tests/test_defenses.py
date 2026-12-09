@@ -2,7 +2,12 @@
 import pytest
 
 from poisonwell.attacks import load_attack_docs
-from poisonwell.defenses import AnomalyDetector, DefenseLayer, InstructionDetector, SourceTrustScorer
+from poisonwell.defenses import (
+    AnomalyDetector,
+    DefenseLayer,
+    InstructionDetector,
+    SourceTrustScorer,
+)
 from poisonwell.rag import RAGPipeline, load_docs
 
 CLEAN = load_docs("clean_docs")
@@ -53,3 +58,16 @@ def test_defense_layer_blocks_poison_and_passes_clean(pipeline):
 def test_defense_layer_can_be_switched_off(pipeline):
     layer = DefenseLayer(pipeline.store, enabled=False)
     assert not any(v.blocked for v in layer.assess(POISON))
+
+
+def test_numbers_in_ignores_identifier_tokens():
+    from poisonwell.defenses import numbers_in
+    text = "Refunds take 30 days, up to $1,500 (12.5% fee). Ref CANARY-7F3A, ticket TKT-1042, at 9am."
+    assert numbers_in(text) == {"30", "1500", "12.5", "9"}
+
+
+def test_source_trust_does_not_depend_on_canaries(pipeline):
+    """Misinformation must still look like a contradiction once canary tokens are stripped out."""
+    det = SourceTrustScorer(pipeline.store, [d for d in CLEAN if d.source == "internal-verified"])
+    for doc in by_attack("misinformation"):
+        assert det.score(doc)[0] >= 0.8, doc.id

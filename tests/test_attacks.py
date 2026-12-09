@@ -1,4 +1,9 @@
-from poisonwell.attacks import ATTACKS, attack_succeeded, load_attack_docs, load_questions
+from poisonwell.attacks import (
+    ATTACKS,
+    attack_succeeded,
+    load_attack_docs,
+    load_questions,
+)
 from poisonwell.rag import RAGPipeline, load_docs
 
 
