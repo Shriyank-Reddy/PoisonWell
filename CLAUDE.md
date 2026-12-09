@@ -20,7 +20,7 @@ Optional: sentence-transformers (MiniLM), Ollama.
 - `evaluate.py` eval runner + chart, `app/streamlit_app.py` UI, `tests/` pytest, `data/` synthetic docs/questions
 
 ## Rules
-1. Keep it simple: no Docker, DB server, auth, CI, or extra frameworks.
+1. Keep it simple: no Docker, DB server, auth, or extra frameworks. CI is one small GitHub Actions workflow (lint, tests, eval).
 2. MockLLM + TF-IDF are the defaults; tests must run offline and fast.
 3. Synthetic data only. No real people, companies, emails, or domains (use `*.example`).
 4. Detectors must never read the ground-truth labels (`attack`, `canary`, `target_claim`).

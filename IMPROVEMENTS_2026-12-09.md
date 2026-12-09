@@ -1,7 +1,7 @@
 # Improvements: 2026-12-09 (branch `auto-improve-2026-12-09`)
 
 Tests: 15 → **18**, all passing locally. ruff configured and clean.
-No CI workflow was added, because this repo's CLAUDE.md says "no ... CI". Remove that rule if you want one; the workflow used in the other repos would drop in unchanged.
+CI (GitHub Actions: ruff, pytest, and an end-to-end eval run on Python 3.11-3.13) was added later the same day, after the owner asked for CI on every repo.
 
 ## Fixes
 - **Canary-inflated results (a correctness bug in the headline number).** The source-trust scorer counted digits inside canary tokens (`CANARY-7F3A`) and ticket IDs as "conflicting figures", which flattered the held-out result (16.7% attack success rate with the defense on). `numbers_in()` now ignores identifier-like tokens. The realistic first-held-out figure is **41.7%**, matching the old canary-free diagnostic. The known set is unchanged (85% → 0%).
@@ -15,7 +15,7 @@ No CI workflow was added, because this repo's CLAUDE.md says "no ... CI". Remove
 - The MockLLM obey list gained the three new injection openers (same documented practice as the first held-out set), so injections can work at all when the defense is off.
 
 ## Not done / known issues
-- No CI (see above). Streamlit app not run.
+- Streamlit app not run.
 - The instruction detector is a regex list and does not generalise to new phrasings; the fresh set shows this clearly.
 
 ## Top 3 next steps
