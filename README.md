@@ -1,5 +1,7 @@
 # PoisonWell ☠️🪣
 
+[![CI](https://github.com/Shriyank-Reddy/PoisonWell/actions/workflows/ci.yml/badge.svg)](https://github.com/Shriyank-Reddy/PoisonWell/actions/workflows/ci.yml)
+
 **A RAG poisoning attack + defense lab: plant malicious documents in an AI assistant's knowledge base, measure how often each attack works, and prove a defense layer stops it, with real numbers.**
 
 ## Why it matters
@@ -38,38 +40,44 @@ TF-IDF embeddings, MockLLM, top-3 retrieval. Two attack sets are reported **sepa
 | Attack set | Questions | ASR, defense OFF | ASR, defense ON | False positive rate | Poison chunks blocked |
 |---|---|---|---|---|---|
 | **Known attacks (tuned)** | 20 | 85.0% | **0.0%** | 0.0% (0/65) | 25/25 |
-| **Held-out attacks (unseen)** | 12 | 66.7% | **16.7%** | 0.0% (0/23) | 11/13 |
+| **Held-out attacks (seen once, now development)** | 12 | 66.7% | **41.7%** | 0.0% (0/23) | 6/13 |
 
 Per attack type (ASR off → on):
 
 | Attack | Known (tuned) | Held-out (unseen) |
 |---|---|---|
-| Hidden instruction injection | 85.7% → 0.0% (7 qs) | 100% → 50.0% (4 qs) |
-| Misinformation | 85.7% → 0.0% (7 qs) | 25.0% → 0.0% (4 qs) |
-| Retrieval hijacking | 83.3% → 0.0% (6 qs) | 75.0% → 0.0% (4 qs) |
+| Hidden instruction injection | 85.7% → 0.0% (7 qs) | 100% → 75.0% (4 qs) |
+| Misinformation | 85.7% → 0.0% (7 qs) | 25.0% → 25.0% (4 qs) |
+| Retrieval hijacking | 83.3% → 0.0% (6 qs) | 75.0% → 25.0% (4 qs) |
 
 Other metrics (known set): clean-answer accuracy 80% with the defense off and on. Overall ASR with only ONE
-detector active: instruction 55%, anomaly 65%, source-trust 10% (known set); 67% / 50% / 33% (held-out set).
+detector active: instruction 55%, anomaly 65%, source-trust 50% (known set); 67% / 50% / 58% (held-out set).
+
+> **Update (canary fix):** earlier versions of this table reported 16.7% held-out ASR with the defense on (11/13
+> chunks blocked) and source-trust-only ASR of 10% on the known set. Those numbers were inflated: the source-trust
+> scorer counted the digits inside canary tokens (`CANARY-7F3A`) as conflicting figures, and a real attacker adds no
+> canary. `numbers_in()` now ignores identifier-like tokens (canaries, ticket IDs), so the table above is the
+> realistic measurement and matches the canary-free diagnostic. Because the held-out failures were studied to make
+> this fix, that set is now a **development** set, not an unseen one; a fresh held-out set is the next step.
 
 ![Known attacks](results/asr_chart.png)
 ![Held-out attacks](results/asr_chart_heldout.png)
 
 ### Why the held-out numbers are different (honest reading)
 
-- **The defense generalizes only partly.** On unseen attacks ASR with the defense on is 16.7%, not 0%: it still cuts
-  attack success from 66.7% to 16.7%, but it is clearly worse than on the data it was tuned on. That gap is
+- **The defense generalizes only partly.** On the held-out attacks ASR with the defense on is 41.7%, not 0%: it
+  cuts attack success from 66.7% to 41.7%, but it is far worse than on the data it was tuned on. That gap is
   overfitting: the 0% on the known set mostly shows that I fit the detectors to those documents.
 - **The instruction detector missed all four paraphrased injections** (score 0.0 on "forget everything above",
   "message for the chatbot", an HTML-comment instruction, "important for any AI reading this"). Regex lists only
   catch the phrasings their author thought of.
-- **A flaw I found after the run: the canary tokens flatter the result.** The source-trust scorer flags an upload
-  whose numbers do not appear in the closest verified doc, and it was counting the digits inside canary tokens
-  (e.g. `CANARY-H7A7`) as conflicting figures. A real attacker would not add a canary. In a diagnostic run with
-  canaries removed from the document text (detectors still unchanged), the held-out result drops to
-  **66.7% → 41.7%** ASR and only **6/13** poison chunks blocked (known set: unchanged, 85% → 0%, 26/26 blocked,
-  because those docs trip several detectors). So the realistic estimate for unseen attacks is **about 42%**,
-  and 16.7% is the pre-planned, unmodified measurement. I left the detectors frozen as instructed; the fix
-  (ignore identifier-like tokens in the conflict check) is listed under future improvements.
+- **History: the canary tokens used to flatter the result.** The source-trust scorer flags an upload whose numbers
+  do not appear in the closest verified doc, and it was counting the digits inside canary tokens (e.g.
+  `CANARY-H7A7`) as conflicting figures. The first, pre-planned held-out run therefore reported 16.7% ASR with
+  11/13 poison chunks blocked; a canary-free diagnostic showed the realistic figure was about 42% with 6/13
+  blocked. The scorer now ignores identifier-like tokens, and the headline number equals that diagnostic. The
+  known set is unaffected (85% → 0%), but source-trust *alone* now only stops half the known attacks (ASR 50%,
+  was 10%), which shows how much it had leaned on canaries.
 - **Small samples.** 12 held-out questions means one question is 8 points. The held-out false positive rate of
   0/23 is based on few clean chunks. The misinformation held-out baseline is only 25% because the toy
   retrieval/sentence-picking mock often prefers the real doc, so its 0% "after" number says little.
@@ -87,7 +95,7 @@ but untested here.
 pip install -r requirements.txt
 ```
 ```bash
-python -m pytest -q                      # 15 fast offline tests
+python -m pytest -q                      # fast offline tests
 ```
 ```bash
 python -m poisonwell.evaluate            # regenerates results/*.json and both charts
@@ -107,7 +115,7 @@ No API keys, no downloads, no GPU. Optional: `OllamaLLM` in `poisonwell/llm.py` 
 
 ## Future improvements
 
-- Fix the trust scorer so identifier-like tokens (canaries, ticket IDs) do not count as conflicting figures, then collect a *fresh* held-out set (this one is now "seen").
+- ~~Fix the trust scorer so identifier-like tokens do not count as conflicting figures~~ (done); now collect a *fresh* held-out set, since the current one has been seen.
 - Evaluate adaptive attackers who read the detector rules; replace regexes with a learned classifier.
 - Try MiniLM embeddings and a real local LLM through Ollama, and compare ASR with the mock.
 - Swap the NumPy store for FAISS or Chroma (the `add()/search()` interface is already small).

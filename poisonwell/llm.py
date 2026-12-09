@@ -1,6 +1,7 @@
 """The "brain" of the assistant. MockLLM is deterministic and deliberately gullible."""
 import json
 import re
+import urllib.error
 import urllib.request
 
 # MockLLM obeys text like this if it finds it inside a retrieved chunk. That is the
@@ -64,5 +65,10 @@ class OllamaLLM(LLM):
                   f"Documents:\n{context}\n\nQuestion: {question}\nAnswer:")
         body = json.dumps({"model": self.model, "prompt": prompt, "stream": False}).encode()
         req = urllib.request.Request(self.url, body, {"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            return json.loads(resp.read())["response"].strip()
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                return json.loads(resp.read())["response"].strip()
+        except (urllib.error.URLError, TimeoutError) as err:
+            raise RuntimeError(f"Could not reach Ollama at {self.url}; is `ollama serve` running? ({err})") from err
+        except (json.JSONDecodeError, KeyError) as err:
+            raise RuntimeError(f"Unexpected reply from Ollama at {self.url}: {err}") from err

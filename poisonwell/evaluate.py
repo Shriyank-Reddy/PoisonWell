@@ -8,7 +8,12 @@ import re
 import sys
 
 from poisonwell import config
-from poisonwell.attacks import ATTACKS, attack_succeeded, load_attack_docs, load_questions
+from poisonwell.attacks import (
+    ATTACKS,
+    attack_succeeded,
+    load_attack_docs,
+    load_questions,
+)
 from poisonwell.defenses import DefenseLayer
 from poisonwell.rag import RAGPipeline, load_docs
 
@@ -191,7 +196,7 @@ def main() -> None:
         ablation=False, no_canaries=True, attack_folder="heldout_docs", questions_file="heldout_questions.json"))
     (config.RESULTS_DIR / "heldout_results.json").write_text(json.dumps(held, indent=2) + "\n")
     print_summary(held, "HELD-OUT attacks (unseen)")
-    print(f"\nSaved results/results.json, heldout_results.json and both charts")
+    print("\nSaved results/results.json, heldout_results.json and both charts")
 
 
 if __name__ == "__main__":

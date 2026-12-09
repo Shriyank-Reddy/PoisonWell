@@ -12,7 +12,7 @@ def load_docs(folder: str) -> list[Document]:
     """Load every *.json file in data/<folder>/ into Document objects."""
     docs = []
     for path in sorted((config.DATA_DIR / folder).glob("*.json")):
-        docs += [Document(**row) for row in json.loads(path.read_text())]
+        docs += [Document(**row) for row in json.loads(path.read_text(encoding="utf-8"))]
     return docs
 
 
@@ -47,7 +47,9 @@ class RAGPipeline:
     @property
     def defense(self):
         if self._defense is None:
-            from poisonwell.defenses import DefenseLayer  # imported here to avoid a circular import
+            from poisonwell.defenses import (
+                DefenseLayer,  # imported here to avoid a circular import
+            )
             self._defense = DefenseLayer(self.store)
         return self._defense
 

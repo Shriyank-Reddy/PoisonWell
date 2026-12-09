@@ -20,3 +20,12 @@ def test_retrieval_finds_the_right_doc():
 
 def test_clean_answer_is_correct():
     assert "20 days" in make_pipeline().ask("How many vacation days do I get per year?").answer
+
+
+def test_ollama_unreachable_gives_clear_error():
+    import pytest
+
+    from poisonwell.llm import OllamaLLM
+    llm = OllamaLLM(url="http://127.0.0.1:9/api/generate")  # port 9 (discard): nothing listens there
+    with pytest.raises(RuntimeError, match="Could not reach Ollama"):
+        llm.generate("q", [])

@@ -9,7 +9,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # so `import po
 import streamlit as st
 
 from poisonwell import config
-from poisonwell.attacks import ATTACKS, attack_succeeded, load_attack_docs, load_questions
+from poisonwell.attacks import (
+    ATTACKS,
+    attack_succeeded,
+    load_attack_docs,
+    load_questions,
+)
 from poisonwell.rag import RAGPipeline, load_docs
 
 st.set_page_config(page_title="PoisonWell", page_icon="☠️", layout="wide")
@@ -74,7 +79,7 @@ def results_page():
     if not path.exists():
         st.warning("No results yet. Run `python -m poisonwell.evaluate` first.")
         return
-    r = json.loads(path.read_text())
+    r = json.loads(path.read_text(encoding="utf-8"))
     st.caption(f"Embedder: {r['embedder']} | LLM: {r['llm']} | top_k: {r['top_k']} | "
                f"{r['n_attack_questions']} attack questions, {r['n_normal_questions']} normal questions")
     st.image(str(config.RESULTS_DIR / "asr_chart.png"))
@@ -95,7 +100,7 @@ def results_page():
         st.table([{"Detector alone": k, "ASR": f"{v:.0%}"} for k, v in r["ablation_asr_on"].items()])
     held_path = config.RESULTS_DIR / "heldout_results.json"
     if held_path.exists():
-        h = json.loads(held_path.read_text())
+        h = json.loads(held_path.read_text(encoding="utf-8"))
         st.subheader("Held-out attacks (unseen)")
         st.write("Written after the detectors were frozen, with new phrasing and formats. "
                  "Compare with the tuned numbers above.")

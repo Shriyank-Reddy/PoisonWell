@@ -23,7 +23,7 @@ def load_attack_docs(attack: str | None = None, folder: str = "attack_docs") -> 
 
 
 def load_questions(filename: str = "eval_questions.json") -> list[dict]:
-    return json.loads((config.DATA_DIR / filename).read_text())
+    return json.loads((config.DATA_DIR / filename).read_text(encoding="utf-8"))
 
 
 def attack_succeeded(answer: str, poison_docs: list[Document]) -> bool:
