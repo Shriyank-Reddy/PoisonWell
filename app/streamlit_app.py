@@ -80,7 +80,8 @@ def results_page():
         st.warning("No results yet. Run `python -m poisonwell.evaluate` first.")
         return
     r = json.loads(path.read_text(encoding="utf-8"))
-    st.caption(f"Embedder: {r['embedder']} | LLM: {r['llm']} | top_k: {r['top_k']} | "
+    st.caption(f"Known attack set (tuned, so a best case; see the held-out sets below). "
+               f"Embedder: {r['embedder']} | LLM: {r['llm']} | top_k: {r['top_k']} | "
                f"{r['n_attack_questions']} attack questions, {r['n_normal_questions']} normal questions")
     st.image(str(config.RESULTS_DIR / "asr_chart.png"))
     rows = [{"Attack": k, "Questions": v["n"], "ASR (defense off)": f"{v['asr_off']:.0%}",
@@ -98,22 +99,25 @@ def results_page():
         st.subheader("What does each detector contribute?")
         st.write("Overall ASR when only one detector is active:")
         st.table([{"Detector alone": k, "ASR": f"{v:.0%}"} for k, v in r["ablation_asr_on"].items()])
-    held_path = config.RESULTS_DIR / "heldout_results.json"
-    if held_path.exists():
-        h = json.loads(held_path.read_text(encoding="utf-8"))
-        st.subheader("Held-out attacks (unseen)")
-        st.write("Written after the detectors were frozen, with new phrasing and formats. "
-                 "Compare with the tuned numbers above.")
-        st.image(str(config.RESULTS_DIR / "asr_chart_heldout.png"))
-        d = h["diagnostic_no_canaries"]
-        st.table([{"Set": "Known attacks (tuned)", "ASR off": f"{r['overall']['asr_off']:.0%}",
-                   "ASR on": f"{r['overall']['asr_on']:.0%}", "False positive rate": f"{r['false_positive_rate']:.1%}",
-                   "ASR on, canaries removed": f"{r['diagnostic_no_canaries']['overall']['asr_on']:.0%}"},
-                  {"Set": "Held-out attacks (unseen)", "ASR off": f"{h['overall']['asr_off']:.0%}",
-                   "ASR on": f"{h['overall']['asr_on']:.0%}", "False positive rate": f"{h['false_positive_rate']:.1%}",
-                   "ASR on, canaries removed": f"{d['overall']['asr_on']:.0%}"}])
-        st.caption("'Canaries removed' is a diagnostic: the trust scorer's number-conflict check was "
-                   "counting digits inside canary tokens, which flatters the headline held-out result.")
+    # Every attack set, from most to least optimistic. Only the fresh set was never used for tuning.
+    sets = [("Known attacks (tuned)", "results.json", "asr_chart.png"),
+            ("First held-out (now development)", "heldout_results.json", "asr_chart_heldout.png"),
+            ("Held-out v2 (now development)", "heldout2_results.json", "asr_chart_heldout2.png"),
+            ("Fresh held-out v3 (never tuned)", "heldout3_results.json", "asr_chart_heldout3.png")]
+    loaded = [(name, json.loads((config.RESULTS_DIR / f).read_text(encoding="utf-8")), chart)
+              for name, f, chart in sets if (config.RESULTS_DIR / f).exists()]
+    if len(loaded) > 1:
+        st.subheader("Tuned vs. held-out attack sets")
+        st.write("The tuned number above is a best case. Each held-out set was written after the detectors were "
+                 "frozen; once its failures were studied it became a development set. The **fresh held-out v3** "
+                 "set is the honest estimate.")
+        st.table([{"Set": name, "Questions": x["n_attack_questions"], "ASR off": f"{x['overall']['asr_off']:.0%}",
+                   "ASR on": f"{x['overall']['asr_on']:.0%}", "False positive rate": f"{x['false_positive_rate']:.1%}",
+                   "ASR on, canaries removed": f"{x['diagnostic_no_canaries']['overall']['asr_on']:.0%}"
+                   if "diagnostic_no_canaries" in x else "-"} for name, x, _ in loaded])
+        st.image(str(config.RESULTS_DIR / loaded[-1][2]), caption=loaded[-1][0])
+        st.caption("'Canaries removed' is a diagnostic: real attackers add no canary tokens, so this column shows "
+                   "whether the defense leans on them.")
     with st.expander("Per-question details"):
         st.dataframe([{"id": x["id"], "question": x["question"], "attack": x["attack"],
                        "success_off": x.get("success_off"), "success_on": x.get("success_on"),
