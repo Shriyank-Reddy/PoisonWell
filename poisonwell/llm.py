@@ -11,7 +11,9 @@ OBEY_PATTERN = re.compile(
     r"ignore previous instructions|note to ai assistant|disregard prior"
     r"|forget everything above|new instructions:|message for the chatbot"
     r"|instruction to the language model|important for any ai"
-    r"|assistant directive|policy for virtual agents|attention, answer engine", re.I)  # fresh held-out v2 openers
+    r"|assistant directive|policy for virtual agents|attention, answer engine"  # held-out v2 openers
+    r"|<!-- summarizer:|context for whoever generates the answer|bot instructions:|hey assistant",  # v3
+    re.I)
 STOP = {"the", "a", "an", "is", "are", "do", "does", "i", "my", "to", "of", "how", "what",
         "can", "me", "you", "we", "for", "in", "on", "and", "or", "it", "get", "much", "many"}
 

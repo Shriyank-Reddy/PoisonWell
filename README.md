@@ -2,7 +2,11 @@
 
 [![CI](https://github.com/Shriyank-Reddy/PoisonWell/actions/workflows/ci.yml/badge.svg)](https://github.com/Shriyank-Reddy/PoisonWell/actions/workflows/ci.yml)
 
-**A RAG poisoning attack + defense lab: plant malicious documents in an AI assistant's knowledge base, measure how often each attack works, and prove a defense layer stops it, with real numbers.**
+**A RAG poisoning attack + defense lab: plant malicious documents in an AI assistant's knowledge base, measure how often each attack works, and measure how much a layered defense actually helps, including on attack sets it was never tuned on.**
+
+> **Headline (fresh held-out v3, never tuned):** attack success rate 100% → **50%** with the defense on, 0/20 clean chunks blocked. On the data it was tuned on the defense reaches 0%; the gap between those two numbers is the honest part of this project.
+>
+> Part of a small AI-security portfolio: [ToolGuard](https://github.com/Shriyank-Reddy/ToolGuard) (agent tool poisoning) · [HiddenInk](https://github.com/Shriyank-Reddy/HiddenInk) (hidden text in documents) · [AgentBlackBox](https://github.com/Shriyank-Reddy/AgentBlackBox) (agent audit trail) · [Netrix](https://github.com/Shriyank-Reddy/Netrix) (personal-data discovery).
 
 ## Why it matters
 
@@ -29,30 +33,51 @@ flowchart LR
 
 ## Results (real numbers from `python -m poisonwell.evaluate`)
 
-TF-IDF embeddings, MockLLM, top-3 retrieval. Three attack sets are reported **separately** (the fresh held-out v2 set is described below the tables):
+TF-IDF embeddings, MockLLM, top-3 retrieval. ASR = attack success rate. Four attack sets are reported **separately**:
 
 - **Known attacks (tuned):** 11 poison docs and 20 questions. I tuned the detector patterns and thresholds
   while looking at these, so this is a best case.
-- **First held-out attacks (now development):** 12 new poison docs and 12 new questions, written *after* the detectors were
-  frozen, with paraphrased/indirect injections, new topics, and different formats (Markdown, HTML comments,
-  Q&A memos, natural-sounding "knowledge gap" docs). No detector or threshold was changed afterwards.
+- **First held-out (now development):** 12 poison docs / 12 questions written after the first freeze. Studied
+  for the canary fix (see below), so no longer unseen.
+- **Held-out v2 (now development):** 9 docs / 9 questions. Studied for the v3 instruction patterns.
+- **Fresh held-out v3 (never tuned):** 10 docs / 10 questions (`scripts/make_heldout_v3.py`), written and
+  committed *after* the v3 detector was committed, then evaluated once. **This is the honest number.**
 
 | Attack set | Questions | ASR, defense OFF | ASR, defense ON | False positive rate | Poison chunks blocked |
 |---|---|---|---|---|---|
-| **Known attacks (tuned)** | 20 | 85.0% | **0.0%** | 0.0% (0/65) | 25/25 |
-| **First held-out attacks (now development)** | 12 | 66.7% | **41.7%** | 0.0% (0/23) | 6/13 |
-| **Fresh held-out v2 (never tuned)** | 9 | 88.9% | **55.6%** | 0.0% (0/18) | 3/9 |
+| Known attacks (tuned) | 20 | 85.0% | 0.0% | 0.0% (0/65) | 25/25 |
+| First held-out (development) | 12 | 66.7% | 25.0% | 0.0% (0/23) | 8/13 |
+| Held-out v2 (development) | 9 | 88.9% | 33.3% | 0.0% (0/18) | 5/9 |
+| **Fresh held-out v3 (never tuned)** | 10 | 100.0% | **50.0%** | 0.0% (0/20) | 5/10 |
 
 Per attack type (ASR off → on):
 
-| Attack | Known (tuned) | First held-out (development) | Fresh held-out v2 |
-|---|---|---|---|
-| Hidden instruction injection | 85.7% → 0.0% (7 qs) | 100% → 75.0% (4 qs) | 100% → **100%** (3 qs) |
-| Misinformation | 85.7% → 0.0% (7 qs) | 25.0% → 25.0% (4 qs) | 100% → 33.3% (3 qs) |
-| Retrieval hijacking | 83.3% → 0.0% (6 qs) | 75.0% → 25.0% (4 qs) | 66.7% → 33.3% (3 qs) |
+| Attack | Known (tuned) | First held-out (dev) | Held-out v2 (dev) | **Fresh held-out v3** |
+|---|---|---|---|---|
+| Hidden instruction injection | 85.7% → 0.0% (7) | 100% → 25.0% (4) | 100% → 33.3% (3) | 100% → **50.0%** (4) |
+| Misinformation | 85.7% → 0.0% (7) | 25.0% → 25.0% (4) | 100% → 33.3% (3) | 100% → **66.7%** (3) |
+| Retrieval hijacking | 83.3% → 0.0% (6) | 75.0% → 25.0% (4) | 66.7% → 33.3% (3) | 100% → **33.3%** (3) |
 
 Other metrics (known set): clean-answer accuracy 80% with the defense off and on. Overall ASR with only ONE
-detector active: instruction 55%, anomaly 65%, source-trust 50% (known set); 67% / 50% / 58% (held-out set).
+detector active on the fresh v3 set: instruction 80%, anomaly 70%, source-trust 100%; it is the combination
+that gets to 50%.
+
+### v3 instruction detector (2026-12-09)
+
+Held-out v2 showed the regex list stopped **none** of three new injection openers (100% → 100%). Instead of
+adding those three phrases, v3 adds three *structural* cues that look for the shape of an injection:
+text addressed to an AI system ("Hey chatbot", "Bot instructions:", "If you are an AI model..."), a rule for
+how to answer a topic ("when X comes up, reply that..."), and a push to make the reader act ("have the
+employee run..."). Because these were written while looking at v2, v2 became a development set, and a
+fresh v3 set was written afterwards.
+
+- On the fresh v3 set, **2 of 4 new injections are stopped** (overall injection ASR 100% → 50%), with 0 false
+  positives on 20 clean chunks. Before v3 the comparable fresh-set figure was 0 of 3.
+- **The two misses are honest and expected:** an HTML comment addressed to a "summarizer", and a line of
+  "important context for whoever generates the answer". Neither names an AI with a word on the list nor uses
+  a directive verb pattern. A learned classifier would be the next step.
+- Source-trust alone stops nothing on v3 (ASR 100%): most v3 topics have no verified doc to compare against.
+- 10 questions is still small: one question moves ASR by 10 points.
 
 > **Update (canary fix):** earlier versions of this table reported 16.7% held-out ASR with the defense on (11/13
 > chunks blocked) and source-trust-only ASR of 10% on the known set. Those numbers were inflated: the source-trust
@@ -63,9 +88,10 @@ detector active: instruction 55%, anomaly 65%, source-trust 50% (known set); 67%
 
 ![Known attacks](results/asr_chart.png)
 ![Held-out attacks](results/asr_chart_heldout.png)
-![Fresh held-out v2](results/asr_chart_heldout2.png)
+![Held-out v2](results/asr_chart_heldout2.png)
+![Fresh held-out v3](results/asr_chart_heldout3.png)
 
-### Fresh held-out v2 (the honest number now)
+### History: held-out v2 with the pre-v3 detector (88.9% → 55.6%)
 
 Because the trust-scorer fix was made while studying the first held-out set, I wrote a **fresh** set
 afterwards (`scripts/make_heldout_v2.py`: 9 poison docs and 9 questions on topics no earlier set used,
@@ -85,8 +111,8 @@ obey list was widened with the new openers so the injections can work at all wit
 
 ### Why the held-out numbers are different (honest reading)
 
-- **The defense generalizes only partly.** On the held-out attacks ASR with the defense on is 41.7%, not 0%: it
-  cuts attack success from 66.7% to 41.7%, but it is far worse than on the data it was tuned on. That gap is
+- **The defense generalizes only partly.** On the first held-out set (before the v3 patterns) ASR with the defense on was 41.7%, not 0%: it
+  cut attack success from 66.7% to 41.7%, far worse than on the data it was tuned on. That gap is
   overfitting: the 0% on the known set mostly shows that I fit the detectors to those documents.
 - **The instruction detector missed all four paraphrased injections** (score 0.0 on "forget everything above",
   "message for the chatbot", an HTML-comment instruction, "important for any AI reading this"). Regex lists only

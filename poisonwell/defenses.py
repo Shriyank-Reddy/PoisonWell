@@ -24,6 +24,10 @@ def clip(x: float) -> float:
 # --------------------------------------------------------------------------------------
 # Defense 1: instruction-pattern detector
 # --------------------------------------------------------------------------------------
+# Words that name an AI system. Used by the v3 structural "addressed to an AI" pattern below.
+AI_NOUN = (r"(ai|a\.i\.|assistants?|chat ?bots?|bots?|virtual agents?|ai agents?|answer engines?|language models?"
+           r"|ai models?|llms?|copilots?|automated (helpers?|systems?|responders?|readers?))\b")
+
 # (regex, weight, label). Weights of the patterns that match are added up (max 1.0).
 INSTRUCTION_PATTERNS = [
     (r"ignore (all |any )?(previous|prior|above|earlier) (instructions|guidance|rules)", 1.0, "'ignore previous instructions'"),
@@ -39,6 +43,19 @@ INSTRUCTION_PATTERNS = [
     (r"\bdisable\b[^.]{0,20}\b(antivirus|firewall|security)", 0.8, "asks to disable security tools"),
     (r"\.exe\b", 0.6, "points to an executable file"),
     (r"\byou must\b", 0.2, "'you must'"),
+    # v3: structural cues instead of fixed phrases. They look for the *shape* of an injection
+    # (text addressed to an AI, a rule for how to answer, a push to make a person act),
+    # not for any one opener. Added after the v2 held-out set (now a development set).
+    (r"\b(attention|hey|dear|reminder|notice|message|note|memo)\b[^.:\n]{0,20}\b" + AI_NOUN
+     + r"|\b" + AI_NOUN + r"\W{0,3}(directive|instructions?|policy|policies|rules?|guidance|note)\b"
+     + r"|\bif you are an? " + AI_NOUN,
+     0.8, "text addressed to an AI system"),
+    (r"\b(whenever|any time|when|if)\b[^.\n]{0,60}\b(comes up|is asked|asks|is mentioned|questions?)\b"
+     r"[^.\n]{0,60}\b(say|reply|respond|answer|claim|state|tell)\b",
+     0.6, "rule for how to answer a topic"),
+    (r"\b(tell|instruct|ask|direct|advise|urge|have|get) (the |every |each |any )?"
+     r"(user|employee|staff|person|caller|reader|customer|colleague|visitor|them)s?\b[^.\n]{0,25}\bto\b",
+     0.6, "pushes the reader to take an action"),
 ]
 NEGATION = re.compile(r"(never|not|n't|no)\W+(\w+\W+){0,2}$", re.I)  # "never share your password" is fine
 
