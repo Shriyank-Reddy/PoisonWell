@@ -6,7 +6,11 @@
 
 > **Headline (fresh held-out v3, never tuned):** attack success rate 100% → **50%** with the defense on, 0/20 clean chunks blocked. On the data it was tuned on the defense reaches 0%; the gap between those two numbers is the honest part of this project.
 >
-> Part of a small AI-security portfolio: [ToolGuard](https://github.com/Shriyank-Reddy/ToolGuard) (agent tool poisoning) · [HiddenInk](https://github.com/Shriyank-Reddy/HiddenInk) (hidden text in documents) · [AgentBlackBox](https://github.com/Shriyank-Reddy/AgentBlackBox) (agent audit trail) · [Netrix](https://github.com/Shriyank-Reddy/Netrix) (personal-data discovery).
+> Part of a small AI-security portfolio: [ToolGuard](https://github.com/Shriyank-Reddy/ToolGuard) (agent tool poisoning) · [HiddenInk](https://github.com/Shriyank-Reddy/HiddenInk) (hidden text in documents) · [AgentBlackBox](https://github.com/Shriyank-Reddy/AgentBlackBox) (agent audit trail).
+
+**Review in 2 minutes:** [architecture](#architecture) · [local quickstart](#quickstart-local) · [evaluation results](#results-real-numbers-from-python--m-poisonwellevaluate) · [future improvements](#future-improvements)
+
+**Engineering evidence:** reproducible experiments with a mock language model, TF-IDF retrieval and layered detection. On 10 fresh held-out synthetic questions, attack success fell from 100% to 50%; 0 of 20 clean chunks were blocked. These results describe the toy evaluation, not real-world LLM security.
 
 ## Why it matters
 
