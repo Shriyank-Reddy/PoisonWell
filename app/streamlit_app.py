@@ -38,7 +38,8 @@ def playground():
         if choice == "(type my own)":
             choice = st.text_input("Your question", "How many vacation days do I get per year?")
     with col2:
-        attack = st.selectbox("Planted attack", ["none"] + list(ATTACKS) + ["all"])
+        attack = st.selectbox("Planted attack", ["none"] + list(ATTACKS) + ["all"],
+                              index=1 + list(ATTACKS).index("injection"))  # open on a working attack
         defense_on = st.toggle("Defense layer ON", value=False)
     if attack in ATTACKS:
         st.caption(ATTACKS[attack])
