@@ -21,7 +21,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install
-        run: pip install numpy scikit-learn matplotlib pytest ruff
+        run: pip install numpy scikit-learn matplotlib streamlit pytest ruff
       - name: Lint (ruff)
         run: ruff check .
       - name: Tests
